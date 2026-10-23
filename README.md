@@ -1,10 +1,10 @@
 # luck-inquisitor
 
-`luck-inquisitor` 是一个召唤型 Claude skill，用来审查跨领域方案的盲区。
+`luck-inquisitor` 是一个需要手动调用的跨领域方案盲区审查技能，提供 Claude Code 和 Codex 两个独立安装包，共用相同的核心指令。
 
 它适合在你已经有一个大致成形的方案、草稿、流程、APP、文案、视觉方向、prompt 或另一个 skill 时使用。它不假装自己是所有行业专家，也不替你赢过本行专家；它的目标是把你从“我不知道自己不知道什么”，推进到“我知道目标行业的基本检查点是什么”。
 
-当前版本是未经大量真活验证的初版。建议装上后边用边测，跑出真实失败面后再改。
+不绑定模型名称，也不设置推理强度。模型由 Claude Code 或 Codex 选择。包格式兼容与模型审查效果是两回事，已执行的检查和限制见 [测试记录](tests/RESULTS.md)。
 
 ## 仓库结构
 
@@ -12,21 +12,25 @@
 .
 ├── README.md
 ├── SOURCES.md
-└── claude/
-    └── luck-inquisitor/
-        ├── SKILL.md
-        └── 使用说明.md
+├── claude/luck-inquisitor/     # Claude Code 安装包，同时作为核心指令源文件
+│   ├── SKILL.md
+│   └── 使用说明.md
+├── codex/luck-inquisitor/      # Codex 安装包，正文与 Claude Code 相同
+│   ├── SKILL.md
+│   ├── 使用说明.md
+│   └── agents/openai.yaml
+├── scripts/sync_packages.py   # 同步正文与使用说明，不参与运行
+└── tests/                    # 包检查、审查样例与测试记录
 ```
 
-`claude/luck-inquisitor/` 是真正可安装的 Claude skill 包。`README.md` 和 `SOURCES.md` 是仓库说明，不进入 runtime。
+按平台安装对应的整个 `luck-inquisitor` 文件夹。两个包都能独立使用，不依赖仓库中的脚本或另一个包。
 
 ## 安装到 Claude Code
 
-把 skill 包复制到 Claude Code 的 skills 目录：
+在仓库根目录执行。下面的首次安装命令遇到已有安装会停止，避免覆盖你自己改过的版本：
 
 ```bash
-mkdir -p ~/.claude/skills
-cp -R claude/luck-inquisitor ~/.claude/skills/luck-inquisitor
+python3 -c 'from pathlib import Path; import shutil; shutil.copytree("claude/luck-inquisitor", Path.home()/".claude/skills/luck-inquisitor")'
 ```
 
 安装后，命令名来自目录名，所以它的手动召唤命令是：
@@ -35,23 +39,42 @@ cp -R claude/luck-inquisitor ~/.claude/skills/luck-inquisitor
 /luck-inquisitor
 ```
 
-也可以用自然语言明确召唤：
+## 安装到 Codex
 
-```text
-用 luck-inquisitor 审一下这个方案的盲区。
+在仓库根目录执行：
+
+```bash
+python3 -c 'from pathlib import Path; import shutil; shutil.copytree("codex/luck-inquisitor", Path.home()/".agents/skills/luck-inquisitor")'
 ```
 
-参考规范：[Claude Code Skills](https://code.claude.com/docs/en/skills)。
+手动调用：
+
+```text
+$luck-inquisitor 审一下这个方案的盲区。
+```
+
+也可以在 Codex 技能选择器中明确选中它。未出现时重新启动会话。项目内安装则分别放到项目的 `.claude/skills/luck-inquisitor` 或 `.agents/skills/luck-inquisitor`。
+
+更新已有安装前，先备份并比较本地改动，再把对应包内文件复制到原位置；不要把新文件夹再次套进旧文件夹中。同一平台只保留一个有效安装位置，避免同名技能重复出现。
+
+参考规范：[Claude Code Skills](https://code.claude.com/docs/en/skills)、[Codex Skills](https://learn.chatgpt.com/docs/build-skills)。
 
 ## 为什么它不会自动冒出来
 
-`SKILL.md` 里保留了：
+Claude Code 的 `SKILL.md` 保留：
 
 ```yaml
 disable-model-invocation: true
 ```
 
-这表示它是手动召唤型 skill。普通对话里 Claude 不应该自动调用它；只有你明确输入 `/luck-inquisitor`，或明确说“用 luck-inquisitor”，它才应该启动。
+Codex 的 `agents/openai.yaml` 使用：
+
+```yaml
+policy:
+  allow_implicit_invocation: false
+```
+
+Claude Code 请把 `/luck-inquisitor` 放在消息开头；Codex 用 `$luck-inquisitor` 或技能选择器。仅在自然语言里提到名称，不作为可靠的加载方式。后文示例使用 Claude Code 写法，Codex 将前缀换成 `$luck-inquisitor` 即可。
 
 ## 主审查模式怎么用
 
@@ -65,7 +88,7 @@ disable-model-invocation: true
 或：
 
 ```text
-用 luck-inquisitor 看看这个 APP 方案有哪些外行容易漏掉的问题。
+$luck-inquisitor 看看这个 APP 方案有哪些外行容易漏掉的问题。
 ```
 
 它会做的事：
@@ -88,9 +111,13 @@ disable-model-invocation: true
 
 ## 输出节奏
 
-默认输出应该短，先给最影响结果的几条。需要深挖时，你再指定展开哪一条。
+先给最影响结果的几条，完成你已经要求的审查深度，不在每一条之后反复询问是否继续。
 
-它会尽量一次只问一个关键问题；如果某个答案会改变审查方向，它应该停下来等你确认，而不是一口气脑补下去。
+先查对话、文件和可用的只读资料。只有缺失信息会实质改变结论或建议、又无法查到时，才问一个关键问题；不依赖答案的部分继续完成。轻微不确定之处可以说明假设后继续，重要未知不能当作已确认。
+
+没有发现阻碍目标的问题时，可以直接给出这个结论，并说明检查范围和证据限制。不会为凑齐严重程度分类而编造缺陷。已经确认的取舍，除非有新证据，否则不再反复追问。
+
+普通审查允许读取相关材料，不自动授权改文件、付费调用或对外发布；用户已经授权的后续工作，不需要因技能规则再次确认。
 
 陌生行业词第一次出现时，应该顺手给一句中文白话解释。
 
@@ -329,18 +356,23 @@ normal mode
 - agent-review-panel 看过但不采纳，因为固定多角色辩论太重。
 - 六条护栏、自适应引擎、诚实切分、找现成轮子/给路径、补丁级/换代级、grill 边界、四模块进 runtime 的决定来自用户设计。
 
-## 校验器兼容提示
+## 维护与验证
 
-旧 Codex skill 校验器可能会报：
+修改 `claude/luck-inquisitor/SKILL.md` 或其使用说明后，同步 Codex 包：
 
-```text
-Unexpected key(s) in SKILL.md frontmatter: disable-model-invocation
+```bash
+python3 scripts/sync_packages.py
+python3 scripts/sync_packages.py --check
+python3 -m pip install -r tests/requirements.txt
+python3 -m unittest discover -s tests -v
 ```
 
-这是旧校验器不认识 Claude 字段，不是错误。Claude Code 官方 skill 规范支持用 `disable-model-invocation: true` 做手动召唤。
+同步脚本只去掉 Claude Code 专用的 frontmatter 字段，保留完全相同的审查正文。Codex 的 `agents/openai.yaml` 单独维护。包检查不能代替行为测试，样例与判定标准见 [cases.json](tests/cases.json)，执行方法和结果见 [测试记录](tests/RESULTS.md)。
+
+不要把 Claude Code 的 `disable-model-invocation` 字段直接拿给 Codex 或 claude.ai 上传校验器；它属于 Claude Code 扩展。本仓库的 Claude 包面向 Claude Code，不声称可直接上传 claude.ai。
 
 ## 远端
 
 GitHub 仓库：
 
-https://github.com/luckdvr/luck-inquisitor
+[luckdvr/luck-inquisitor](https://github.com/luckdvr/luck-inquisitor)

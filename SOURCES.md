@@ -1,6 +1,18 @@
 # Sources And Adaptation Notes
 
-This repository borrows ideas, not source text. The runtime skill lives in `claude/luck-inquisitor/`; this file records provenance so the skill body can stay lean.
+This repository borrows ideas, not source text. Standalone packages live in `claude/luck-inquisitor/` and `codex/luck-inquisitor/`; this file records provenance so the skill body can stay lean.
+
+## OpenAI Codex Skills And GPT-6 Guidance
+
+Sources: [Build skills](https://learn.chatgpt.com/docs/build-skills), [GPT-6 prompting guidance](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices)
+
+Used for:
+
+- Codex discovery through `.agents/skills`, explicit `$luck-inquisitor` invocation, and `agents/openai.yaml` with `allow_implicit_invocation: false`.
+- Keeping host-specific metadata separate from the shared review instructions.
+- Making stopping conditions explicit so concise output does not become premature stopping or repeated clarification.
+
+The revised rhythm checks available evidence first, continues independent findings, respects acknowledged tradeoffs, and permits a review with no blockers. These are workflow choices, not claims of measured superiority for a particular model. See `tests/RESULTS.md` for what was actually tested.
 
 ## Anthropic Claude Code Skills
 

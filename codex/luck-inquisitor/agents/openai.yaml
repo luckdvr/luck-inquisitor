@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luck Inquisitor"
+  short_description: "手动审查跨领域方案的盲区，按目标判断严重程度并给出可验证路径"
+
+policy:
+  allow_implicit_invocation: false
